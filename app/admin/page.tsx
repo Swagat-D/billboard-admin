@@ -2,29 +2,55 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { COLORS } from '@/lib/theme';
-import { Report, DashboardStats } from '@/lib/types';
+import Image from 'next/image';
+import { 
+  BarChart3, 
+  FileText, 
+  Clock, 
+  CheckCircle, 
+  AlertTriangle,
+  Filter,
+  Search,
+  Download,
+  Bell,
+  Settings,
+  LogOut,
+  User,
+  TrendingUp,
+  MapPin,
+  Calendar
+} from 'lucide-react';
+import { Report, DashboardStats, User as UserType } from '@/lib/types';
+import { formatDate, getStatusColor, getPriorityColor, cn } from '@/lib/utils';
 
 interface StatsCardProps {
   title: string;
-  value: number;
-  color: string;
+  value: number | string;
   icon: React.ReactNode;
+  color: string;
+  trend?: string;
+  loading?: boolean;
 }
 
-function StatsCard({ title, value, color, icon }: StatsCardProps) {
+function StatsCard({ title, value, icon, color, trend, loading }: StatsCardProps) {
   return (
-    <div className="bg-white rounded-lg shadow-md p-6 border-l-4" style={{ borderLeftColor: color }}>
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 card-hover">
       <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium" style={{ color: COLORS.text.secondary }}>
-            {title}
-          </p>
-          <p className="text-3xl font-bold mt-1" style={{ color: COLORS.text.primary }}>
-            {value}
-          </p>
+        <div className="flex-1">
+          <p className="text-sm font-medium text-gray-600 mb-1">{title}</p>
+          {loading ? (
+            <div className="h-8 w-20 bg-gray-200 animate-pulse rounded"></div>
+          ) : (
+            <p className="text-2xl font-bold text-gray-900">{value}</p>
+          )}
+          {trend && (
+            <p className="text-xs text-green-600 mt-1 flex items-center">
+              <TrendingUp className="h-3 w-3 mr-1" />
+              {trend}
+            </p>
+          )}
         </div>
-        <div className="p-3 rounded-full" style={{ backgroundColor: color + '20' }}>
+        <div className={cn("p-3 rounded-lg", color)}>
           {icon}
         </div>
       </div>
@@ -35,32 +61,14 @@ function StatsCard({ title, value, color, icon }: StatsCardProps) {
 interface ReportCardProps {
   report: Report;
   onStatusChange: (id: string, status: Report['status'], actionTaken?: string) => void;
+  loading?: boolean;
 }
 
 function ReportCard({ report, onStatusChange }: ReportCardProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [showActionInput, setShowActionInput] = useState(false);
   const [actionText, setActionText] = useState('');
-
-  const getStatusColor = (status: Report['status']) => {
-    switch (status) {
-      case 'pending': return COLORS.warning;
-      case 'reviewed': return COLORS.info;
-      case 'action_taken': return COLORS.success;
-      case 'rejected': return COLORS.error;
-      default: return COLORS.gray[500];
-    }
-  };
-
-  const getStatusBg = (status: Report['status']) => {
-    switch (status) {
-      case 'pending': return COLORS.billboard.pending;
-      case 'reviewed': return COLORS.billboard.detection;
-      case 'action_taken': return COLORS.billboard.approved;
-      case 'rejected': return COLORS.billboard.rejected;
-      default: return COLORS.gray[100];
-    }
-  };
+  const [showDetails, setShowDetails] = useState(false);
 
   const handleStatusChange = async (newStatus: Report['status']) => {
     if (newStatus === 'action_taken') {
@@ -83,71 +91,110 @@ function ReportCard({ report, onStatusChange }: ReportCardProps) {
     setActionText('');
   };
 
+  const getPriorityIcon = (priority: string) => {
+    switch (priority) {
+      case 'high': return <AlertTriangle className="h-4 w-4 text-red-600" />;
+      case 'medium': return <Clock className="h-4 w-4 text-yellow-600" />;
+      default: return <CheckCircle className="h-4 w-4 text-green-600" />;
+    }
+  };
+
   return (
-    <div className="bg-white rounded-lg shadow-md p-6 border border-gray-200">
-      <div className="flex justify-between items-start mb-4">
-        <div className="flex-1">
-          <h3 className="text-lg font-semibold mb-2" style={{ color: COLORS.text.primary }}>
-            Report #{report.id}
-          </h3>
-          <p className="text-sm mb-1" style={{ color: COLORS.text.secondary }}>
-            <strong>Reporter:</strong> {report.userName}
-          </p>
-          <p className="text-sm mb-1" style={{ color: COLORS.text.secondary }}>
-            <strong>Location:</strong> {report.location}
-          </p>
-          <p className="text-sm mb-3" style={{ color: COLORS.text.secondary }}>
-            <strong>Date:</strong> {new Date(report.createdAt).toLocaleDateString()}
-          </p>
-        </div>
-        
-        <div className="flex items-center">
-          <span 
-            className="px-3 py-1 rounded-full text-xs font-medium"
-            style={{ 
-              backgroundColor: getStatusBg(report.status),
-              color: getStatusColor(report.status)
-            }}
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden card-hover">
+      {/* Header */}
+      <div className="p-6 border-b border-gray-100">
+        <div className="flex items-start justify-between">
+          <div className="flex-1">
+            <div className="flex items-center space-x-3 mb-2">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Report #{report.id}
+              </h3>
+              <span className={cn("px-2 py-1 rounded-full text-xs font-medium border", getStatusColor(report.status))}>
+                {report.status.replace('_', ' ').toUpperCase()}
+              </span>
+              <span className={cn("px-2 py-1 rounded-full text-xs font-medium flex items-center", getPriorityColor(report.priority))}>
+                {getPriorityIcon(report.priority)}
+                <span className="ml-1">{report.priority.toUpperCase()}</span>
+              </span>
+            </div>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-gray-600">
+              <div className="flex items-center">
+                <User className="h-4 w-4 mr-2" />
+                <span>{report.userName}</span>
+              </div>
+              <div className="flex items-center">
+                <MapPin className="h-4 w-4 mr-2" />
+                <span>{report.location}</span>
+              </div>
+              <div className="flex items-center">
+                <Calendar className="h-4 w-4 mr-2" />
+                <span>{formatDate(report.createdAt)}</span>
+              </div>
+              <div className="flex items-center">
+                <FileText className="h-4 w-4 mr-2" />
+                <span className="capitalize">{report.category.replace('_', ' ')}</span>
+              </div>
+            </div>
+          </div>
+          
+          <button
+            onClick={() => setShowDetails(!showDetails)}
+            className="ml-4 px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
           >
-            {report.status.replace('_', ' ').toUpperCase()}
-          </span>
+            {showDetails ? 'Less' : 'More'}
+          </button>
         </div>
       </div>
 
-      <div className="mb-4">
-        <p className="text-sm font-medium mb-2" style={{ color: COLORS.text.primary }}>
-          Description:
-        </p>
-        <p className="text-sm" style={{ color: COLORS.text.secondary }}>
-          {report.description}
-        </p>
+      {/* Description */}
+      <div className="px-6 py-4 border-b border-gray-100">
+        <p className="text-gray-700 text-sm leading-relaxed">{report.description}</p>
+        {report.imageUrl && (
+          <div className="mt-4">
+            <Image
+              src={report.imageUrl}
+              alt="Report evidence"
+              width={640}
+              height={192}
+              className="w-full max-w-sm h-48 object-cover rounded-lg border border-gray-200"
+            />
+          </div>
+        )}
       </div>
 
-      {report.actionTaken && (
-        <div className="mb-4 p-3 rounded-md" style={{ backgroundColor: COLORS.billboard.approved }}>
-          <p className="text-sm font-medium mb-1" style={{ color: COLORS.success }}>
-            Action Taken:
-          </p>
-          <p className="text-sm" style={{ color: COLORS.text.primary }}>
-            {report.actionTaken}
-          </p>
+      {/* Contact Info (shown when expanded) */}
+      {showDetails && (report.email || report.phone) && (
+        <div className="px-6 py-4 bg-gray-50 border-b border-gray-100">
+          <h4 className="text-sm font-medium text-gray-900 mb-2">Contact Information</h4>
+          <div className="space-y-1 text-sm text-gray-600">
+            {report.email && <p>Email: {report.email}</p>}
+            {report.phone && <p>Phone: {report.phone}</p>}
+          </div>
         </div>
       )}
 
+      {/* Action Taken */}
+      {report.actionTaken && (
+        <div className="px-6 py-4 bg-green-50 border-b border-gray-100">
+          <h4 className="text-sm font-medium text-green-800 mb-2 flex items-center">
+            <CheckCircle className="h-4 w-4 mr-2" />
+            Action Taken
+          </h4>
+          <p className="text-sm text-green-700">{report.actionTaken}</p>
+        </div>
+      )}
+
+      {/* Action Input */}
       {showActionInput && (
-        <div className="mb-4 p-4 border rounded-md" style={{ borderColor: COLORS.gray[300] }}>
-          <label className="block text-sm font-medium mb-2" style={{ color: COLORS.text.primary }}>
+        <div className="px-6 py-4 bg-blue-50 border-b border-gray-100">
+          <label className="block text-sm font-medium text-gray-900 mb-2">
             Describe the action taken:
           </label>
           <textarea
             value={actionText}
             onChange={(e) => setActionText(e.target.value)}
-            className="w-full p-3 border rounded-md resize-none focus:outline-none focus:ring-2"
-            style={{ 
-              borderColor: COLORS.gray[300],
-              outline: `2px solid ${COLORS.primary[500]}`,
-              outlineOffset: '2px',
-            }}
+            className="w-full p-3 border border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             rows={3}
             placeholder="Enter details about the action taken..."
           />
@@ -155,8 +202,7 @@ function ReportCard({ report, onStatusChange }: ReportCardProps) {
             <button
               onClick={handleActionTaken}
               disabled={!actionText.trim() || isUpdating}
-              className="px-4 py-2 text-white text-sm font-medium rounded-md disabled:opacity-50"
-              style={{ backgroundColor: COLORS.success }}
+              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
             >
               {isUpdating ? 'Saving...' : 'Save Action'}
             </button>
@@ -165,11 +211,7 @@ function ReportCard({ report, onStatusChange }: ReportCardProps) {
                 setShowActionInput(false);
                 setActionText('');
               }}
-              className="px-4 py-2 text-sm font-medium rounded-md"
-              style={{ 
-                backgroundColor: COLORS.gray[100],
-                color: COLORS.text.secondary
-              }}
+              className="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors"
             >
               Cancel
             </button>
@@ -177,55 +219,53 @@ function ReportCard({ report, onStatusChange }: ReportCardProps) {
         </div>
       )}
 
-      {report.status === 'pending' && (
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => handleStatusChange('reviewed')}
-            disabled={isUpdating}
-            className="px-4 py-2 text-white text-sm font-medium rounded-md disabled:opacity-50"
-            style={{ backgroundColor: COLORS.info }}
-          >
-            {isUpdating ? 'Updating...' : 'Mark as Reviewed'}
-          </button>
-          <button
-            onClick={() => handleStatusChange('action_taken')}
-            disabled={isUpdating}
-            className="px-4 py-2 text-white text-sm font-medium rounded-md disabled:opacity-50"
-            style={{ backgroundColor: COLORS.success }}
-          >
-            Action Taken
-          </button>
-          <button
-            onClick={() => handleStatusChange('rejected')}
-            disabled={isUpdating}
-            className="px-4 py-2 text-white text-sm font-medium rounded-md disabled:opacity-50"
-            style={{ backgroundColor: COLORS.error }}
-          >
-            Reject
-          </button>
-        </div>
-      )}
+      {/* Actions */}
+      <div className="px-6 py-4">
+        {report.status === 'pending' && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => handleStatusChange('reviewed')}
+              disabled={isUpdating}
+              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
+            >
+              {isUpdating ? 'Updating...' : 'Mark as Reviewed'}
+            </button>
+            <button
+              onClick={() => handleStatusChange('action_taken')}
+              disabled={isUpdating}
+              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+            >
+              Action Taken
+            </button>
+            <button
+              onClick={() => handleStatusChange('rejected')}
+              disabled={isUpdating}
+              className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+            >
+              Reject
+            </button>
+          </div>
+        )}
 
-      {report.status === 'reviewed' && (
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => handleStatusChange('action_taken')}
-            disabled={isUpdating}
-            className="px-4 py-2 text-white text-sm font-medium rounded-md disabled:opacity-50"
-            style={{ backgroundColor: COLORS.success }}
-          >
-            Action Taken
-          </button>
-          <button
-            onClick={() => handleStatusChange('pending')}
-            disabled={isUpdating}
-            className="px-4 py-2 text-white text-sm font-medium rounded-md disabled:opacity-50"
-            style={{ backgroundColor: COLORS.warning }}
-          >
-            Back to Pending
-          </button>
-        </div>
-      )}
+        {report.status === 'reviewed' && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => handleStatusChange('action_taken')}
+              disabled={isUpdating}
+              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+            >
+              Action Taken
+            </button>
+            <button
+              onClick={() => handleStatusChange('pending')}
+              disabled={isUpdating}
+              className="px-4 py-2 bg-yellow-600 text-white text-sm font-medium rounded-lg hover:bg-yellow-700 disabled:opacity-50 transition-colors"
+            >
+              Back to Pending
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -235,6 +275,9 @@ export default function AdminDashboard() {
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | Report['status']>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [user, setUser] = useState<UserType | null>(null);
+  const [showProfile, setShowProfile] = useState(false);
   const router = useRouter();
 
   const getAuthToken = () => {
@@ -271,6 +314,13 @@ export default function AdminDashboard() {
 
       setStats(statsData);
       setReports(reportsData);
+      setUser({
+        id: 'admin_001',
+        name: 'Admin User',
+        email: 'admin@billboard.com',
+        role: 'admin',
+        avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=admin'
+      });
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -293,7 +343,6 @@ export default function AdminDashboard() {
       });
 
       if (response.ok) {
-        // Refresh data
         await fetchData();
       }
     } catch (error) {
@@ -306,6 +355,18 @@ export default function AdminDashboard() {
     router.push('/');
   };
 
+  const exportData = () => {
+    const dataStr = JSON.stringify(filteredReports, null, 2);
+    const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+    
+    const exportFileDefaultName = `billboard_reports_${new Date().toISOString().split('T')[0]}.json`;
+    
+    const linkElement = document.createElement('a');
+    linkElement.setAttribute('href', dataUri);
+    linkElement.setAttribute('download', exportFileDefaultName);
+    linkElement.click();
+  };
+
   useEffect(() => {
     fetchData();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -313,46 +374,74 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: COLORS.gray[50] }}>
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 mx-auto mb-4" style={{ borderColor: COLORS.primary[500] }}></div>
-          <p style={{ color: COLORS.text.secondary }}>Loading dashboard...</p>
+          <div className="loading-spinner mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading dashboard...</p>
         </div>
       </div>
     );
   }
 
-  const filteredReports = filter === 'all' 
-    ? reports 
-    : reports.filter(report => report.status === filter);
+  const filteredReports = reports.filter(report => {
+    const matchesFilter = filter === 'all' || report.status === filter;
+    const matchesSearch = searchTerm === '' || 
+      report.userName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      report.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      report.description.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesFilter && matchesSearch;
+  });
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: COLORS.gray[50] }}>
+    <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b" style={{ borderColor: COLORS.gray[200] }}>
+      <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center">
-              <div 
-                className="h-8 w-8 rounded-full flex items-center justify-center mr-3"
-                style={{ backgroundColor: COLORS.primary[500] }}
-              >
-                <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
+              <div className="h-8 w-8 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-lg flex items-center justify-center mr-3">
+                <BarChart3 className="h-5 w-5 text-white" />
               </div>
-              <h1 className="text-xl font-semibold" style={{ color: COLORS.text.primary }}>
+              <h1 className="text-xl font-semibold text-gray-900">
                 Billboard Admin Dashboard
               </h1>
             </div>
             
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 text-sm font-medium rounded-md text-white"
-              style={{ backgroundColor: COLORS.error }}
-            >
-              Logout
-            </button>
+            <div className="flex items-center space-x-4">
+              <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
+                <Bell className="h-5 w-5" />
+              </button>
+              
+              <div className="relative">
+                <button
+                  onClick={() => setShowProfile(!showProfile)}
+                  className="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                >
+                  <Image
+                    src={user?.avatar ?? 'https://api.dicebear.com/7.x/avataaars/svg?seed=admin'}
+                    alt={user?.name ?? 'Admin User'}
+                    className="h-8 w-8 rounded-full"
+                  />
+                  <span className="text-sm font-medium text-gray-700">{user?.name}</span>
+                </button>
+                
+                {showProfile && (
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 animate-scale-in">
+                    <a href="#" className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                      <Settings className="h-4 w-4 mr-3" />
+                      Settings
+                    </a>
+                    <button
+                      onClick={handleLogout}
+                      className="flex items-center w-full px-4 py-2 text-sm text-red-700 hover:bg-red-50"
+                    >
+                      <LogOut className="h-4 w-4 mr-3" />
+                      Logout
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </header>
@@ -364,69 +453,85 @@ export default function AdminDashboard() {
             <StatsCard
               title="Total Reports"
               value={stats.totalReports}
-              color={COLORS.primary[500]}
-              icon={
-                <svg className="h-6 w-6" style={{ color: COLORS.primary[500] }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              }
+              icon={<FileText className="h-6 w-6 text-white" />}
+              color="bg-gradient-to-r from-blue-500 to-blue-600"
+              trend="+12% from last month"
+              loading={loading}
             />
             <StatsCard
               title="Pending Review"
               value={stats.pendingReports}
-              color={COLORS.warning}
-              icon={
-                <svg className="h-6 w-6" style={{ color: COLORS.warning }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              }
+              icon={<Clock className="h-6 w-6 text-white" />}
+              color="bg-gradient-to-r from-yellow-500 to-orange-500"
+              trend="+5% from last week"
+              loading={loading}
             />
             <StatsCard
               title="Action Taken"
               value={stats.actionTakenReports}
-              color={COLORS.success}
-              icon={
-                <svg className="h-6 w-6" style={{ color: COLORS.success }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              }
+              icon={<CheckCircle className="h-6 w-6 text-white" />}
+              color="bg-gradient-to-r from-green-500 to-green-600"
+              trend="+18% resolution rate"
+              loading={loading}
             />
             <StatsCard
               title="This Month"
               value={stats.reportsThisMonth}
-              color={COLORS.info}
-              icon={
-                <svg className="h-6 w-6" style={{ color: COLORS.info }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-              }
+              icon={<TrendingUp className="h-6 w-6 text-white" />}
+              color="bg-gradient-to-r from-purple-500 to-purple-600"
+              trend={`Avg: ${stats.averageResponseTime}`}
+              loading={loading}
             />
           </div>
         )}
 
-        {/* Filter Buttons */}
-        <div className="mb-6">
-          <div className="flex flex-wrap gap-2">
-            {['all', 'pending', 'reviewed', 'action_taken', 'rejected'].map((filterOption) => (
-              <button
-                key={filterOption}
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                onClick={() => setFilter(filterOption as any)}
-                className="px-4 py-2 text-sm font-medium rounded-md transition-colors"
-                style={{
-                  backgroundColor: filter === filterOption ? COLORS.primary[500] : 'white',
-                  color: filter === filterOption ? 'white' : COLORS.text.secondary,
-                  border: `1px solid ${filter === filterOption ? COLORS.primary[500] : COLORS.gray[300]}`
-                }}
-              >
-                {filterOption === 'all' ? 'All Reports' : filterOption.replace('_', ' ').toUpperCase()}
-              </button>
-            ))}
+        {/* Controls */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
+          <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+            <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center flex-1">
+              {/* Search */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                <input
+                  type="text"
+                  placeholder="Search reports..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* Filter */}
+              <div className="flex items-center space-x-2">
+                <Filter className="h-5 w-5 text-gray-400" />
+                <select
+                  value={filter}
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  onChange={(e) => setFilter(e.target.value as any)}
+                  className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="all">All Reports</option>
+                  <option value="pending">Pending</option>
+                  <option value="reviewed">Reviewed</option>
+                  <option value="action_taken">Action Taken</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Export */}
+            <button
+              onClick={exportData}
+              className="flex items-center space-x-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+            >
+              <Download className="h-4 w-4" />
+              <span>Export</span>
+            </button>
           </div>
         </div>
 
         {/* Reports Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="space-y-6">
           {filteredReports.map((report) => (
             <ReportCard
               key={report.id}
@@ -438,14 +543,12 @@ export default function AdminDashboard() {
 
         {filteredReports.length === 0 && (
           <div className="text-center py-12">
-            <svg className="mx-auto h-12 w-12 mb-4" style={{ color: COLORS.text.disabled }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <p className="text-lg font-medium mb-2" style={{ color: COLORS.text.primary }}>
-              No reports found
-            </p>
-            <p style={{ color: COLORS.text.secondary }}>
-              No reports match the selected filter.
+            <div className="mx-auto h-24 w-24 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+              <FileText className="h-12 w-12 text-gray-400" />
+            </div>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No reports found</h3>
+            <p className="text-gray-600">
+              {searchTerm ? `No reports match "${searchTerm}"` : 'No reports match the selected filter.'}
             </p>
           </div>
         )}

@@ -6,9 +6,7 @@ const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: 'Billboard Admin Dashboard',
-  description: 'Admin dashboard for managing billboard reports and violations',
-  keywords: ['billboard', 'admin', 'dashboard', 'reports', 'violations'],
-  authors: [{ name: 'Billboard Detection Team' }],
+  description: 'Professional billboard management and reporting system',
 };
 
 export default function RootLayout({
@@ -19,7 +17,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={inter.className}>
-        {children}
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50">
+          {children}
+        </div>
       </body>
     </html>
   );

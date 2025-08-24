@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkPassword, generateToken } from '@/lib/auth';
+import { checkPassword, generateToken, getMockUser } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,15 +21,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Generate JWT token
+    const user = getMockUser();
     const token = generateToken({ 
-      admin: true, 
+      userId: user.id,
+      email: user.email,
+      role: user.role,
       timestamp: Date.now() 
     });
 
     return NextResponse.json({ 
       success: true, 
       token,
+      user,
       message: 'Authentication successful' 
     });
 
@@ -41,3 +44,4 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
